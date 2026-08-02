@@ -1,0 +1,8 @@
+#############################
+# APEX contents
+#
+# Data-only APEX: apns-conf.xml and the apex manifest, nothing executable.
+# system_file is the right label for a /system apex payload - TelephonyProvider
+# (system_app) only ever opens the config for reading.
+#
+(/.*)?                          u:object_r:system_file:s0

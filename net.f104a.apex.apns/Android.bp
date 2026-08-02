@@ -1,0 +1,76 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+apex_key {
+    name: "net.f104a.apex.apns.key",
+    public_key: "net.f104a.apex.apns.avbpubkey",
+    private_key: "net.f104a.apex.apns.pem",
+}
+
+android_app_certificate {
+    name: "net.f104a.apex.apns.certificate",
+    certificate: "net.f104a.apex.apns",
+}
+
+// Lands in the APEX as /apex/net.f104a.apex.apns/etc/apns-conf.xml.
+//
+// prebuilt_etc always installs under etc/, which is why TelephonyProvider looks
+// for the APEX copy at etc/apns-conf.xml - the same relative path it already
+// uses for the /system, /product and /oem copies.
+//
+// installable: false keeps it out of /system/etc as well; the APEX is the only
+// place it should exist. There is deliberately no apex_available here: it is a
+// property of android.ApexModuleBase, which prebuilt_etc does not embed, so
+// Soong rejects it outright ("unrecognized property"). Plain prebuilt_etc
+// modules are pulled into an APEX purely by being named in its prebuilts list,
+// exactly as com.android.geotz does with apex_tzs2.dat.
+prebuilt_etc {
+    name: "f104a-apns-conf",
+    src: "etc/apns-conf.xml",
+    filename: "apns-conf.xml",
+    installable: false,
+}
+
+apex {
+    name: "net.f104a.apex.apns",
+    manifest: "manifest.json",
+    file_contexts: "file_contexts",
+    key: "net.f104a.apex.apns.key",
+    certificate: ":net.f104a.apex.apns.certificate",
+    min_sdk_version: "36",
+
+    // APNs are product/carrier configuration, not platform - AOSP's own copy of
+    // apns-conf.xml lives in /product/etc, and TelephonyProvider already reads
+    // that path. Marking it product_specific installs the APEX to /product/apex
+    // and, more usefully, takes it out of apexBundle.Platform(), which is what
+    // requires file_contexts to sit under system/sepolicy/. That lets the policy
+    // live next to the APEX instead of in the AOSP tree.
+    //
+    // The runtime path is unaffected: apexd mounts every APEX at /apex/<name>
+    // regardless of which partition the .apex was installed from.
+    product_specific: true,
+
+    // The point of shipping APNs this way is being able to replace them without
+    // a full OTA, so the APEX is updatable. That is what forces min_sdk_version
+    // above.
+    updatable: true,
+
+    // Module name, not a filename - the payload is named by the prebuilt_etc's
+    // own filename property.
+    prebuilts: ["f104a-apns-conf"],
+}
